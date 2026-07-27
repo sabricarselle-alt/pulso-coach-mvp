@@ -29,7 +29,7 @@ PULSO Coach es un check-in diario de wellness que ajusta el movimiento a la ener
 
 ## Architecture decisions
 
-- El guardrail se ejecuta en el servidor antes de cualquier llamada a OpenAI.
+- El guardrail se ejecuta en el servidor antes de cualquier llamada a Gemini.
 - Las recomendaciones se devuelven en un formato estructurado para separar estado, decisión, acción, motivo y mensaje final.
 - La interfaz usa el hook generado desde OpenAPI para mantener el contrato cliente-servidor tipado.
 
@@ -37,7 +37,8 @@ PULSO Coach es un check-in diario de wellness que ajusta el movimiento a la ener
 
 - El usuario completa un check-in de objetivo, sueño, energía, motivación, molestias, tiempo disponible, último entrenamiento y contexto adicional.
 - Las señales de riesgo bloquean la recomendación deportiva y priorizan descanso y consulta profesional.
-- Los check-ins sin señales de riesgo se envían al modelo configurable mediante `OPENAI_MODEL`, con `gpt-5.6` como valor predeterminado.
+- Los check-ins sin señales de riesgo se envían a Gemini mediante `GEMINI_MODEL`, con `gemini-2.5-flash` como valor predeterminado.
+- Si no existe `GEMINI_API_KEY`, el servidor usa una recomendación demo basada en los datos del check-in.
 
 ## User preferences
 
@@ -46,7 +47,7 @@ PULSO Coach es un check-in diario de wellness que ajusta el movimiento a la ener
 ## Gotchas
 
 - Después de cambiar `lib/api-spec/openapi.yaml`, ejecutar `pnpm --filter @workspace/api-spec run codegen`.
-- `OPENAI_API_KEY` se usa únicamente en el servidor; nunca debe exponerse al frontend.
+- `GEMINI_API_KEY` se usa únicamente en el servidor; nunca debe exponerse al frontend.
 
 ## Pointers
 

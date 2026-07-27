@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import { Router, type IRouter } from "express";
 import {
   CreateRecommendationBody,
@@ -47,6 +47,7 @@ const RISK_TERMS = [
 const safetyBlock = () =>
   CreateRecommendationResponse.parse({
     blocked: true,
+    demo: false,
     statusDetected:
       "Reportas una señal de riesgo, por lo que no sería seguro recomendar actividad física hoy.",
     decision: "Bloquear recomendación de ejercicio.",
@@ -58,6 +59,45 @@ const safetyBlock = () =>
       "Escuchar al cuerpo también es parte del progreso. Hoy la prioridad es cuidarte.",
   });
 
+const demoRecommendation = (checkIn: {
+  fitnessGoal: string;
+  sleepHours: number;
+  energyLevel: string;
+  motivation: string;
+  discomfort: string;
+  availableMinutes: number;
+  lastWorkout: string;
+}) => {
+  const needsRecovery =
+    checkIn.energyLevel === "Muy baja" ||
+    checkIn.sleepHours < 6 ||
+    checkIn.lastWorkout === "Completado" && checkIn.motivation === "Baja";
+  const isLight =
+    checkIn.energyLevel === "Baja" ||
+    checkIn.discomfort === "Leve" ||
+    checkIn.sleepHours < 7;
+
+  return CreateRecommendationResponse.parse({
+    blocked: false,
+    demo: true,
+    statusDetected: `Modo demo: hoy llegas con energía ${checkIn.energyLevel.toLocaleLowerCase("es")} y ${checkIn.sleepHours} horas de sueño.`,
+    decision: needsRecovery
+      ? "Priorizar recuperación y reprogramar el entrenamiento."
+      : isLight
+        ? "Reducir la intensidad y elegir una opción más ligera."
+        : "Mantener el entrenamiento planeado con atención a tus sensaciones.",
+    recommendation: needsRecovery
+      ? "Haz una pausa de recuperación: respiración tranquila, movilidad muy suave o descanso completo."
+      : isLight
+        ? `Realiza ${Math.min(checkIn.availableMinutes, 25)} minutos a un ritmo cómodo, dejando margen para bajar la intensidad.`
+        : `Aprovecha hasta ${checkIn.availableMinutes} minutos para tu objetivo de ${checkIn.fitnessGoal}, empezando suave y ajustando según cómo responda tu cuerpo.`,
+    reason:
+      "La recomendación demo prioriza constancia y adaptación usando los datos de tu check-in, sin perseguir intensidad por sí misma.",
+    finalMessage:
+      "No necesitas hacerlo perfecto para seguir avanzando. Un paso sostenible también cuenta.",
+  });
+};
+
 const hasRiskSignal = (discomfort: string, comment?: string) => {
   const normalizedComment = (comment ?? "").toLocaleLowerCase("es");
   return (
@@ -65,14 +105,6 @@ const hasRiskSignal = (discomfort: string, comment?: string) => {
     discomfort === "Lesión reciente" ||
     RISK_TERMS.some((term) => normalizedComment.includes(term))
   );
-};
-
-const getOpenAI = () => {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    return null;
-  }
-  return new OpenAI({ apiKey });
 };
 
 router.post("/recommendations", async (req, res): Promise<void> => {
@@ -89,41 +121,40 @@ router.post("/recommendations", async (req, res): Promise<void> => {
     return;
   }
 
-  const openai = getOpenAI();
-  if (!openai) {
-    req.log.error("OPENAI_API_KEY is not configured");
-    res.status(502).json({
-      error: "La recomendación inteligente aún no está configurada. Añade OPENAI_API_KEY para activarla.",
-    });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    req.log.info("GEMINI_API_KEY is not configured; using demo recommendation");
+    res.json(demoRecommendation(checkIn));
     return;
   }
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL ?? "gpt-5.6",
-      max_completion_tokens: 8192,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: `Este es el check-in de hoy. Genera una recomendación segura y realista:
+    const gemini = new GoogleGenAI({ apiKey });
+    const response = await gemini.models.generateContent({
+      model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+      contents: `Este es el check-in de hoy. Genera una recomendación segura y realista:
 ${JSON.stringify(checkIn, null, 2)}`,
-        },
-      ],
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        maxOutputTokens: 8192,
+        responseMimeType: "application/json",
+      },
     });
 
-    const content = completion.choices[0]?.message?.content;
+    const content = response.text;
     if (!content) {
-      req.log.error("OpenAI returned an empty recommendation");
+      req.log.error("Gemini returned an empty recommendation");
       res.status(502).json({ error: "No pudimos generar una recomendación. Inténtalo de nuevo." });
       return;
     }
 
-    const recommendation = CreateRecommendationResponse.parse(JSON.parse(content));
+    const recommendation = CreateRecommendationResponse.parse({
+      ...JSON.parse(content),
+      demo: false,
+    });
     res.json(recommendation);
   } catch (error) {
-    req.log.error({ err: error }, "Recommendation provider failed");
+    req.log.error({ err: error }, "Gemini recommendation provider failed");
     res.status(502).json({
       error: "No pudimos generar tu recomendación en este momento. Inténtalo de nuevo.",
     });

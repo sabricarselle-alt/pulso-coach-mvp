@@ -1,1 +1,1 @@
-- [OpenAI fallback](openai-fallback.md) — si la integración administrada no está disponible por cuenta, usar el SDK oficial con OPENAI_API_KEY seguro.
+- [Gemini provider](gemini-provider.md) — PULSO Coach usa Gemini como proveedor principal y activa un modo demo cuando falta GEMINI_API_KEY.
