@@ -1,0 +1,1 @@
+- [OpenAI fallback](openai-fallback.md) — si la integración administrada no está disponible por cuenta, usar el SDK oficial con OPENAI_API_KEY seguro.

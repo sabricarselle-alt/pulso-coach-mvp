@@ -1,6 +1,6 @@
-# [Project name]
+# PULSO Coach
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+PULSO Coach es un check-in diario de wellness que ajusta el movimiento a la energía real de cada persona, priorizando seguridad, constancia y sostenibilidad.
 
 ## Run & Operate
 
@@ -22,23 +22,31 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/pulso-coach` — aplicación web React/Vite y experiencia principal de check-in.
+- `artifacts/api-server/src/routes/recommendations.ts` — guardrail de seguridad y generación de recomendaciones.
+- `lib/api-spec/openapi.yaml` — contrato fuente del endpoint de recomendaciones.
+- `lib/api-client-react/src/generated` — hooks y tipos generados desde el contrato.
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- El guardrail se ejecuta en el servidor antes de cualquier llamada a OpenAI.
+- Las recomendaciones se devuelven en un formato estructurado para separar estado, decisión, acción, motivo y mensaje final.
+- La interfaz usa el hook generado desde OpenAPI para mantener el contrato cliente-servidor tipado.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- El usuario completa un check-in de objetivo, sueño, energía, motivación, molestias, tiempo disponible, último entrenamiento y contexto adicional.
+- Las señales de riesgo bloquean la recomendación deportiva y priorizan descanso y consulta profesional.
+- Los check-ins sin señales de riesgo se envían al modelo configurable mediante `OPENAI_MODEL`, con `gpt-5.6` como valor predeterminado.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- La experiencia debe sentirse clara, moderna y wellness-tech, con fondo claro, teal/verde suave, tarjetas redondeadas y mensajes directos.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Después de cambiar `lib/api-spec/openapi.yaml`, ejecutar `pnpm --filter @workspace/api-spec run codegen`.
+- `OPENAI_API_KEY` se usa únicamente en el servidor; nunca debe exponerse al frontend.
 
 ## Pointers
 

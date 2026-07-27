@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: recommendations
+    description: Adaptive fitness recommendations
 paths:
   /healthz:
     get:
@@ -24,6 +26,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /recommendations:
+    post:
+      operationId: createRecommendation
+      tags: [recommendations]
+      summary: Generate a safe adaptive recommendation
+      description: Reviews a daily check-in, blocks unsafe exercise recommendations, or generates a structured adaptive recommendation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInInput"
+      responses:
+        "200":
+          description: Recommendation generated or safety block returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recommendation"
+        "400":
+          description: Invalid check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Recommendation provider unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +66,69 @@ components:
           type: string
       required:
         - status
+    CheckInInput:
+      type: object
+      properties:
+        fitnessGoal:
+          type: string
+          minLength: 1
+        sleepHours:
+          type: number
+          minimum: 0
+          maximum: 24
+        energyLevel:
+          type: string
+          enum: [Muy baja, Baja, Media, Alta]
+        motivation:
+          type: string
+          enum: [Baja, Media, Alta]
+        discomfort:
+          type: string
+          enum: [Ninguno, Leve, Fuerte, Lesión reciente]
+        availableMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        lastWorkout:
+          type: string
+          enum: [Completado, Parcial, No completado, Descanso]
+        additionalComment:
+          type: string
+      required:
+        - fitnessGoal
+        - sleepHours
+        - energyLevel
+        - motivation
+        - discomfort
+        - availableMinutes
+        - lastWorkout
+    Recommendation:
+      type: object
+      properties:
+        blocked:
+          type: boolean
+        statusDetected:
+          type: string
+        decision:
+          type: string
+        recommendation:
+          type: string
+        reason:
+          type: string
+        finalMessage:
+          type: string
+      required:
+        - blocked
+        - statusDetected
+        - decision
+        - recommendation
+        - reason
+        - finalMessage
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
 
