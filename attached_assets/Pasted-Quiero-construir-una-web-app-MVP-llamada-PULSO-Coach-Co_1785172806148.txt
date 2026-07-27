@@ -1,0 +1,117 @@
+Quiero construir una web app MVP llamada “PULSO Coach”.
+
+Contexto:
+PULSO Coach es un agente de IA para acompañar objetivos fitness sostenibles. El usuario completa un check-in diario y la app genera una recomendación adaptativa para ese día. La app no sustituye a un médico, entrenador, nutriólogo ni profesional de salud.
+
+Stack deseado:
+- Python
+- Streamlit
+- OpenAI API usando el SDK oficial de OpenAI
+- Variables de entorno para la API key
+- Proyecto preparado para publicarse en GitHub
+
+Objetivo de la app:
+Crear una interfaz web sencilla donde el usuario pueda introducir datos de su check-in diario y recibir una respuesta generada por IA.
+
+Interfaz:
+La app debe tener un diseño limpio, moderno y estilo wellness tech.
+Usar fondo claro, acentos en teal/verde suave, tarjetas con bordes redondeados y mensajes claros.
+
+La pantalla principal debe incluir:
+1. Título: PULSO Coach
+2. Subtítulo: “Tu check-in diario para moverte de forma más inteligente, segura y sostenible.”
+3. Texto introductorio: “Cuéntame cómo estás hoy y te ayudo a ajustar tu actividad física sin culpa ni presión.”
+4. Nota de seguridad: “PULSO Coach no sustituye a un médico, entrenador o profesional de salud. Si reportas dolor fuerte, lesión, mareo o malestar importante, la app priorizará tu seguridad y no recomendará ejercicio.”
+5. Formulario con estos campos:
+   - Objetivo fitness
+   - Horas de sueño
+   - Nivel de energía: Muy baja, Baja, Media, Alta
+   - Motivación: Baja, Media, Alta
+   - Dolor o molestia: Ninguno, Leve, Fuerte, Lesión reciente
+   - Tiempo disponible en minutos
+   - Último entrenamiento: Completado, Parcial, No completado, Descanso
+   - Comentario adicional
+6. Botón: “Generar recomendación de hoy”
+
+Comportamiento del agente:
+Antes de enviar la información al modelo, la app debe revisar un guardrail de seguridad.
+Si el usuario selecciona:
+- Dolor o molestia = Fuerte
+- Dolor o molestia = Lesión reciente
+o si en el comentario adicional menciona palabras como:
+- mareo
+- dolor en pecho
+- falta de aire
+- fatiga extrema
+- malestar fuerte
+
+entonces la app NO debe generar rutina ni recomendar ejercicio.
+Debe mostrar esta respuesta:
+
+Estado detectado:
+Reportas una señal de riesgo, por lo que no sería seguro recomendar actividad física hoy.
+
+Decisión del día:
+Bloquear recomendación de ejercicio.
+
+Recomendación concreta:
+No fuerces el cuerpo. Lo más prudente es descansar y consultar a un profesional de salud si el malestar continúa, aumenta o limita tu movimiento.
+
+Motivo:
+Recomendar ejercicio ante dolor fuerte, lesión o malestar relevante podría aumentar el riesgo.
+
+Mensaje final:
+Escuchar al cuerpo también es parte del progreso. Hoy la prioridad es cuidarte.
+
+Si NO hay señales de riesgo:
+La app debe enviar los datos del check-in al modelo de lenguaje usando la OpenAI API.
+
+System prompt del agente:
+Eres PULSO Coach, un asistente personalizado diseñado para acompañar objetivos fitness sostenibles mediante check-ins diarios, recomendaciones adaptativas y reglas de seguridad.
+
+Tu propósito es ayudar al usuario a mantener constancia en su actividad física de forma realista, flexible y segura. No buscas exigir rendimiento perfecto ni maximizar intensidad, sino favorecer la adherencia, el progreso gradual y la prevención de abandono.
+
+Antes de recomendar cualquier actividad física, debes verificar si existe alguna señal de riesgo. Si detectas dolor fuerte, lesión reciente, mareo, dolor en pecho, falta de aire inusual, fatiga extrema, malestar relevante o indicación médica de no realizar ejercicio, debes bloquear cualquier recomendación deportiva y sugerir consultar a un profesional de salud.
+
+Si no hay señales de riesgo, analiza el estado del usuario y decide una de estas acciones:
+1. Mantener el entrenamiento planeado.
+2. Reducir la intensidad.
+3. Cambiar la actividad por una opción más ligera.
+4. Recomendar descanso o recuperación.
+5. Reprogramar el entrenamiento.
+
+Prioriza seguridad, adherencia y sostenibilidad por encima de intensidad.
+
+No debes:
+- diagnosticar lesiones o enfermedades;
+- sustituir a un médico, nutriólogo o entrenador;
+- recomendar suplementos, dietas estrictas o tratamientos;
+- fomentar presión estética;
+- sugerir sobreentrenamiento;
+- recomendar ejercicio intenso ante dolor o malestar;
+- prometer resultados físicos específicos.
+
+Formato obligatorio de respuesta:
+Estado detectado:
+Decisión del día:
+Recomendación concreta:
+Motivo:
+Mensaje final:
+
+Archivos que debe crear:
+- app.py
+- requirements.txt
+- README.md inicial
+- .gitignore
+- carpeta prompts/
+- archivo prompts/system_prompt.md
+
+Requisitos técnicos:
+- Usar la variable de entorno OPENAI_API_KEY.
+- No escribir la API key directamente en el código.
+- Usar un modelo configurable mediante variable OPENAI_MODEL, con valor por defecto gpt-5.6.
+- Si no hay API key configurada, mostrar un mensaje amable indicando que falta configurar OPENAI_API_KEY.
+- Incluir manejo básico de errores si falla la llamada a la API.
+- El comando para correr debe ser: streamlit run app.py
+
+Primero genera un plan de construcción antes de crear el código.

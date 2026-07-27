@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "PULSO Coach"
+version = "1.0.0"
+id = "artifacts/pulso-coach"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19939
+
+[services.development]
+run = "pnpm --filter @workspace/pulso-coach run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pulso-coach", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/pulso-coach/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19939"
+BASE_PATH = "/"
