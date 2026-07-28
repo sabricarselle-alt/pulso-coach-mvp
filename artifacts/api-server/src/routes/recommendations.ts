@@ -131,7 +131,7 @@ router.post("/recommendations", async (req, res): Promise<void> => {
   try {
     const gemini = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1" } });
     const response = await gemini.models.generateContent({
-      model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+      model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash",
       contents: `Este es el check-in de hoy. Genera una recomendación segura y realista:
 ${JSON.stringify(checkIn, null, 2)}`,
       config: {
