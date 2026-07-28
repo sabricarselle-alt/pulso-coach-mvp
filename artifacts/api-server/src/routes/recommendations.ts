@@ -59,19 +59,32 @@ const safetyBlock = () =>
       "Escuchar al cuerpo también es parte del progreso. Hoy la prioridad es cuidarte.",
   });
 
-const demoRecommendation = (checkIn: {
-  fitnessGoal: string;
-  sleepHours: number;
-  energyLevel: string;
-  motivation: string;
-  discomfort: string;
-  availableMinutes: number;
-  lastWorkout: string;
-}) => {
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isRetryable = (error: unknown): boolean => {
+  if (error && typeof error === "object" && "status" in error) {
+    const s = (error as { status: number }).status;
+    return s === 503 || s === 429;
+  }
+  return false;
+};
+
+const demoRecommendation = (
+  checkIn: {
+    fitnessGoal: string;
+    sleepHours: number;
+    energyLevel: string;
+    motivation: string;
+    discomfort: string;
+    availableMinutes: number;
+    lastWorkout: string;
+  },
+  fallback = false,
+) => {
   const needsRecovery =
     checkIn.energyLevel === "Muy baja" ||
     checkIn.sleepHours < 6 ||
-    checkIn.lastWorkout === "Completado" && checkIn.motivation === "Baja";
+    (checkIn.lastWorkout === "Completado" && checkIn.motivation === "Baja");
   const isLight =
     checkIn.energyLevel === "Baja" ||
     checkIn.discomfort === "Leve" ||
@@ -80,7 +93,9 @@ const demoRecommendation = (checkIn: {
   return CreateRecommendationResponse.parse({
     blocked: false,
     demo: true,
-    statusDetected: `Modo demo: hoy llegas con energía ${checkIn.energyLevel.toLocaleLowerCase("es")} y ${checkIn.sleepHours} horas de sueño.`,
+    statusDetected: fallback
+      ? "El asistente está temporalmente no disponible. Esta recomendación es de respaldo y se basa en tu check-in de hoy."
+      : `Modo demo: hoy llegas con energía ${checkIn.energyLevel.toLocaleLowerCase("es")} y ${checkIn.sleepHours} horas de sueño.`,
     decision: needsRecovery
       ? "Priorizar recuperación y reprogramar el entrenamiento."
       : isLight
@@ -128,37 +143,55 @@ router.post("/recommendations", async (req, res): Promise<void> => {
     return;
   }
 
-  try {
-    const gemini = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1" } });
-    const response = await gemini.models.generateContent({
-      model: process.env.GEMINI_MODEL ?? "gemini-3.5-flash",
-      contents: `Este es el check-in de hoy. Genera una recomendación segura y realista:
-${JSON.stringify(checkIn, null, 2)}`,
-      config: {
-        systemInstruction: SYSTEM_PROMPT,
-        maxOutputTokens: 8192,
-        responseMimeType: "application/json",
-      },
-    });
+  const gemini = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1" } });
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash";
+  const MAX_ATTEMPTS = 3;
+  const RETRY_DELAYS_MS = [1000, 2000];
+  let lastError: unknown;
 
-    const content = response.text;
-    if (!content) {
-      req.log.error("Gemini returned an empty recommendation");
-      res.status(502).json({ error: "No pudimos generar una recomendación. Inténtalo de nuevo." });
-      return;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      await sleep(RETRY_DELAYS_MS[attempt - 1]);
+      req.log.warn({ attempt }, "Retrying Gemini call after transient error");
     }
+    try {
+      const response = await gemini.models.generateContent({
+        model,
+        contents: `Este es el check-in de hoy. Genera una recomendación segura y realista:
+${JSON.stringify(checkIn, null, 2)}`,
+        config: {
+          systemInstruction: SYSTEM_PROMPT,
+          maxOutputTokens: 8192,
+          responseMimeType: "application/json",
+        },
+      });
 
-    const recommendation = CreateRecommendationResponse.parse({
-      ...JSON.parse(content),
-      demo: false,
-    });
-    res.json(recommendation);
-  } catch (error) {
-    req.log.error({ err: error }, "Gemini recommendation provider failed");
-    res.status(502).json({
-      error: "No pudimos generar tu recomendación en este momento. Inténtalo de nuevo.",
-    });
+      const content = response.text;
+      if (!content) {
+        req.log.error("Gemini returned an empty response");
+        break; // no retries on empty — fall through to demo fallback
+      }
+
+      const recommendation = CreateRecommendationResponse.parse({
+        ...JSON.parse(content),
+        demo: false,
+      });
+      res.json(recommendation);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (isRetryable(error) && attempt < MAX_ATTEMPTS - 1) {
+        req.log.warn({ err: error, attempt: attempt + 1 }, "Gemini transient error, will retry");
+        continue;
+      }
+      req.log.error({ err: error }, "Gemini recommendation provider failed");
+      break;
+    }
   }
+
+  // All attempts exhausted — return a structured demo fallback instead of an error
+  req.log.warn({ err: lastError }, "Falling back to demo recommendation after Gemini failure");
+  res.json(demoRecommendation(checkIn, true));
 });
 
 export default router;
